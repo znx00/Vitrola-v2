@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#181a20" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vitrola" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <title>Vitrola — Músicas Locais, Playlists & Tópicos Personalizados</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif']
+          },
+          colors: {
+            ardosia: {
+              950: '#121419',
+              900: '#181a20',
+              850: '#1e2128',
+              800: '#23262e',
+              750: '#2b2f39',
+              700: '#353a47'
+            },
+            vinil: {
+              400: '#ff4b55',
+              500: '#f0323c',
+              600: '#c82029'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      background-color: #181a20;
+      color: #f4f4f6;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input[type="search"],
+    input[type="text"],
+    input[type="url"],
+    input[type="email"],
+    input[type="password"],
+    textarea {
+      font-size: 16px !important;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .glass {
+      background: rgba(24, 26, 32, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .glass-card {
+      background: #23262e;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Equalizador animado em vermelho vinil */
+    .eq-bar {
+      width: 3px;
+      background-color: #f0323c;
+      border-radius: 9999px;
+      animation: equalize 1s ease-in-out infinite;
+    }
+    .eq-bar:nth-child(1) { height: 60%; animation-delay: 0.0s; }
+    .eq-bar:nth-child(2) { height: 100%; animation-delay: 0.2s; }
+    .eq-bar:nth-child(3) { height: 45%; animation-delay: 0.4s; }
+    .eq-bar:nth-child(4) { height: 85%; animation-delay: 0.1s; }
+
+    .paused .eq-bar {
+      animation-play-state: paused;
+      height: 25% !important;
+      transition: height 0.2s ease;
+    }
+
+    @keyframes equalize {
+      0%, 100% { transform: scaleY(0.3); }
+      50% { transform: scaleY(1); }
+    }
+
+    .scrub-track {
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    #full-player {
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+      padding-top: calc(0.75rem + var(--safe-top));
+      padding-bottom: calc(1.25rem + var(--safe-bottom));
+    }
+
+    #full-player.closed {
+      transform: translateY(100%);
+      pointer-events: none;
+    }
+
+    #full-player.open {
+      transform: translateY(0%);
+      pointer-events: auto;
+    }
+
+    .main-content-pad {
+      padding-top: calc(0.75rem + var(--safe-top));
+      padding-bottom: calc(9.75rem + var(--safe-bottom));
+    }
+
+    .bottom-nav-pad {
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .mini-player-pos {
+      bottom: calc(4.25rem + var(--safe-bottom));
+    }
+  </style>
+</head>
+<body class="bg-ardosia-900 text-gray-100 antialiased selection:bg-vinil-500 selection:text-white">
+
+  <!-- Elemento HTML5 Audio -->
+  <audio id="audio-player" preload="metadata"></audio>
+
+  <!-- Toast Flutuante -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] pointer-events-none transition-all duration-300 opacity-0 -translate-y-4 w-[90%] max-w-sm">
+    <div class="bg-ardosia-800 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-2xl shadow-2xl border border-vinil-500/40 backdrop-blur-xl flex items-center gap-2.5 justify-center">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-vinil-500 shrink-0"></i>
+      <span id="toast-text" class="truncate">Mensagem</span>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- SHELL PRINCIPAL DO APLICATIVO VITROLA      -->
+  <!-- ========================================== -->
+  <div id="app-shell" class="max-w-3xl mx-auto min-h-screen relative flex flex-col">
+
+    <!-- ================= ABA 1: INÍCIO ================= -->
+    <main id="view-home" class="main-content-pad px-4 sm:px-6 flex-1">
+      <!-- Header -->
+      <header class="flex items-center justify-between py-2.5 mb-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="./icons/logo-vitrola.png" alt="Logo Vitrola" class="w-9 h-9 rounded-xl object-cover shadow-lg shadow-vinil-500/25 shrink-0 border border-white/10" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <p id="greeting-text" class="text-[11px] font-medium text-gray-400">Olá</p>
+              <span class="text-[10px] text-gray-600">•</span>
+              <span id="home-user-name" class="text-[11px] font-semibold text-vinil-400 truncate max-w-[140px]">Ouvinte Vitrola</span>
+            </div>
+            <h1 class="font-display text-lg sm:text-xl font-extrabold tracking-tight text-white">Vitrola</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="pwa-install-btn" onclick="installVitrolaPWA()" class="hidden px-3 py-2 rounded-full bg-vinil-500 hover:bg-vinil-400 text-xs font-bold text-white flex items-center gap-1.5 shadow-lg shadow-vinil-500/25 active:scale-95 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Instalar</span>
+          </button>
+          <button onclick="openTopicModal()" class="px-3 py-2 rounded-full bg-ardosia-800 hover:bg-ardosia-750 border border-white/10 text-xs font-semibold text-gray-100 flex items-center gap-1.5 active:scale-95 transition">
+            <i data-lucide="tag" class="w-3.5 h-3.5 text-vinil-400"></i>
+            <span>Novo Tópico</span>
+          </button>
+          <button onclick="openCreatePlaylistModal()" class="px-3 py-2 rounded-full bg-ardosia-800 hover:bg-ardosia-750 border border-white/10 text-xs font-semibold text-gray-100 flex items-center gap-1.5 active:scale-95 transition">
+            <i data-lucide="list-plus" class="w-4 h-4 text-vinil-400"></i>
+            <span class="hidden xs:inline">Playlist</span>
+          </button>
+          <button onclick="switchTab('account')" id="header-avatar-btn" class="w-9 h-9 rounded-full bg-ardosia-800 border border-white/15 flex items-center justify-center text-xs font-bold text-vinil-400 overflow-hidden active:scale-95 transition" aria-label="Minha Conta">
+            <i data-lucide="user" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Faixa de Status Local -->
+      <div class="mb-4 px-3.5 py-2.5 rounded-xl bg-ardosia-800 border border-white/10 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-vinil-500 shrink-0"></span>
+          <p class="text-[11px] text-gray-300 truncate">
+            <strong class="text-white font-semibold">Biblioteca Local</strong> • Seus áudios, suas playlists e seus tópicos
+          </p>
+        </div>
+        <label for="local-audio-input-home" class="text-[11px] font-bold text-vinil-400 hover:underline shrink-0 cursor-pointer">
+          + Importar Áudio
+          <input type="file" id="local-audio-input-home" accept="audio/*" multiple class="hidden" />
+        </label>
+      </div>
+
+      <!-- Banner Hero Vitrola -->
+      <section class="mb-6">
+        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ardosia-800 via-ardosia-850 to-[#2b1418] border border-white/10 p-4 sm:p-5">
+          <div class="relative z-10 flex items-center justify-between gap-4">
+            <div class="space-y-1.5">
+              <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-vinil-400 bg-vinil-500/15 px-2.5 py-0.5 rounded-full border border-vinil-500/30">
+                <i data-lucide="sliders" class="w-3 h-3"></i>
+                Organização Livre
+              </span>
+              <h2 class="font-display text-xl sm:text-2xl font-extrabold text-white leading-tight">Monte Sua Própria Vitrola</h2>
+              <p class="text-xs sm:text-sm text-gray-300 max-w-md">
+                Crie os tópicos que você quiser, importe músicas do seu dispositivo e organize tudo em playlists sem nenhuma faixa ou tópico pré-definido.
+              </p>
+              <div class="pt-2 flex flex-wrap items-center gap-2">
+                <label for="local-audio-input-hero" class="bg-vinil-500 hover:bg-vinil-400 active:scale-95 text-white font-bold text-xs px-4 py-2.5 rounded-full flex items-center gap-1.5 shadow-lg shadow-vinil-500/25 transition cursor-pointer">
+                  <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                  Importar Músicas
+                  <input type="file" id="local-audio-input-hero" accept="audio/*" multiple class="hidden" />
+                </label>
+                <button onclick="openTopicModal()" class="bg-ardosia-900 hover:bg-ardosia-750 border border-white/15 active:scale-95 text-white font-semibold text-xs px-3.5 py-2.5 rounded-full flex items-center gap-1.5 transition">
+                  <i data-lucide="plus" class="w-4 h-4 text-vinil-400"></i>
+                  Criar Tópico
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Seção de Tópicos Criados pelo Usuário -->
+      <section class="mb-6 glass-card rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="tags" class="w-4 h-4 text-vinil-500"></i>
+              Seus Tópicos Personalizados
+            </h3>
+            <p class="text-[11px] text-gray-400">Filtre, renomeie ou exclua os tópicos criados por você</p>
+          </div>
+          <button onclick="openTopicModal()" class="px-3 py-1.5 rounded-full bg-vinil-500 hover:bg-vinil-400 text-white text-xs font-bold active:scale-95 transition">
+            + Criar Tópico
+          </button>
+        </div>
+
+        <div id="home-topic-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 mb-3">
+          <!-- Pílulas de tópicos criadas pelo usuário -->
+        </div>
+
+        <div id="user-topics-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <!-- Cards dos tópicos do usuário -->
+        </div>
+      </section>
+
+      <!-- Tocadas Recentemente -->
+      <section id="recent-section" class="hidden mb-6">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-sm font-bold text-gray-200 flex items-center gap-1.5">
+            <i data-lucide="history" class="w-4 h-4 text-vinil-500"></i>
+            Tocadas Recentemente
+          </h3>
+          <span class="text-[11px] text-gray-400" id="recent-count"></span>
+        </div>
+        <div id="recent-tracks-strip" class="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1"></div>
+      </section>
+
+      <!-- Lista de Músicas do Usuário -->
+      <section>
+        <div class="flex items-center justify-between mb-3 gap-2">
+          <h3 id="home-list-title" class="text-base sm:text-lg font-bold text-white truncate">Suas Faixas Importadas</h3>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="home-results-count" class="text-xs text-gray-400">0 faixas</span>
+            <button onclick="playAllCurrentList()" class="px-3 py-1.5 rounded-full bg-vinil-500 hover:bg-vinil-400 text-white text-xs font-bold active:scale-95 transition">
+              Tocar Lista
+            </button>
+          </div>
+        </div>
+
+        <div id="home-tracks-list" class="space-y-2"></div>
+      </section>
+    </main>
+
+    <!-- ================= ABA 2: BUSCAR ================= -->
+    <main id="view-search" class="main-content-pad px-4 sm:px-6 flex-1 hidden">
+      <header class="sticky top-0 z-20 glass pt-2 pb-3 -mx-4 px-4 sm:-mx-6 sm:px-6 border-b border-white/10">
+        <div class="flex items-center justify-between mb-3">
+          <h1 class="font-display text-xl font-extrabold">Buscar</h1>
+          <label for="local-audio-input-search" class="px-3 py-1.5 rounded-full text-xs font-bold bg-vinil-500/15 text-vinil-400 border border-vinil-500/30 flex items-center gap-1 cursor-pointer active:scale-95 transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>Importar Áudio</span>
+            <input type="file" id="local-audio-input-search" accept="audio/*" multiple class="hidden" />
+          </label>
+        </div>
+
+        <!-- Campo de Pesquisa Local -->
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-5 h-5 text-gray-400 absolute left-3.5 pointer-events-none"></i>
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Buscar nas suas músicas, playlists ou tópicos..."
+            autocomplete="off"
+            class="w-full bg-ardosia-800 text-white placeholder-gray-400 pl-11 pr-10 py-3 rounded-xl border border-white/10 focus:outline-none focus:border-vinil-500 focus:ring-1 focus:ring-vinil-500 transition"
+          />
+          <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 p-1 text-gray-400 hover:text-white" aria-label="Limpar busca">
+            <i data-lucide="x-circle" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Sub-abas de Busca -->
+        <div class="flex items-center gap-2 mt-3 overflow-x-auto no-scrollbar">
+          <button id="search-subtab-tracks" onclick="setSearchSubtab('tracks')" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-vinil-500 text-white transition shrink-0">
+            Músicas
+          </button>
+          <button id="search-subtab-topics" onclick="setSearchSubtab('topics')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ardosia-800 text-gray-300 border border-white/10 transition shrink-0">
+            Tópicos
+          </button>
+          <button id="search-subtab-playlists" onclick="setSearchSubtab('playlists')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ardosia-800 text-gray-300 border border-white/10 transition shrink-0">
+            Playlists
+          </button>
+        </div>
+      </header>
+
+      <section class="mt-4 space-y-5">
+        <!-- Tópicos do Usuário na Busca -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-bold text-gray-200">Seus Tópicos</h2>
+            <button onclick="openTopicModal()" class="text-xs font-semibold text-vinil-400 hover:underline">+ Novo Tópico</button>
+          </div>
+          <div id="search-topics-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- Resultados de Músicas -->
+        <div id="search-results-section">
+          <div class="flex items-center justify-between mb-3">
+            <h2 id="search-results-heading" class="text-sm font-bold text-gray-200">Suas Músicas</h2>
+            <span id="search-results-count" class="text-xs text-gray-400">0 faixas</span>
+          </div>
+          <div id="search-tracks-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Resultados de Playlists -->
+        <div id="search-playlists-section" class="hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h2 id="search-playlists-heading" class="text-sm font-bold text-gray-200">Suas Playlists</h2>
+            <span id="search-playlists-count" class="text-xs text-gray-400">0 playlists</span>
+          </div>
+          <div id="search-playlists-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= ABA 3: PLAYLISTS & BIBLIOTECA ================= -->
+    <main id="view-playlists" class="main-content-pad px-4 sm:px-6 flex-1 hidden">
+      <header class="py-3 mb-4 flex items-center justify-between border-b border-white/10">
+        <div>
+          <h1 class="font-display text-xl font-extrabold">Suas Playlists</h1>
+          <p id="library-sync-label" class="text-xs text-gray-400 mt-0.5">Salvo neste dispositivo</p>
+        </div>
+        <button onclick="openCreatePlaylistModal()" class="bg-vinil-500 hover:bg-vinil-400 active:scale-95 text-white font-bold text-xs px-3.5 py-2.5 rounded-full flex items-center gap-1.5 shadow-lg shadow-vinil-500/20 transition">
+          <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+          Nova Playlist
+        </button>
+      </header>
+
+      <!-- Atalhos Fixos: Músicas Curtidas & Importar Áudios -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+        <div onclick="openLikedSongsDetail()" class="glass-card hover:bg-ardosia-750 active:scale-[0.99] transition rounded-2xl p-3.5 flex items-center gap-3.5 cursor-pointer border border-vinil-500/30">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-vinil-500 to-vinil-600 flex items-center justify-center shrink-0 shadow-lg">
+            <i data-lucide="heart" class="w-6 h-6 text-white fill-white"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <h3 class="text-sm font-bold text-white">Músicas Curtidas</h3>
+            <p id="liked-card-count" class="text-xs text-vinil-400 font-medium">0 músicas</p>
+          </div>
+          <i data-lucide="chevron-right" class="w-5 h-5 text-gray-400"></i>
+        </div>
+
+        <label for="local-audio-input" class="glass-card hover:bg-ardosia-750 active:scale-[0.99] transition rounded-2xl p-3.5 flex items-center gap-3.5 cursor-pointer">
+          <div class="w-12 h-12 rounded-xl bg-vinil-500/15 text-vinil-400 flex items-center justify-center shrink-0">
+            <i data-lucide="smartphone" class="w-6 h-6"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <h3 class="text-sm font-bold text-white">Áudios do Dispositivo</h3>
+            <p id="local-card-count" class="text-xs text-gray-400">0 arquivo(s) importado(s)</p>
+          </div>
+          <i data-lucide="plus-circle" class="w-5 h-5 text-vinil-400"></i>
+          <input type="file" id="local-audio-input" accept="audio/*" multiple class="hidden" />
+        </label>
+      </section>
+
+      <!-- Playlists Criadas pelo Usuário -->
+      <section class="mb-6">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-gray-200">Criadas por Você (<span id="user-playlists-count">0</span>)</h2>
+        </div>
+        <div id="user-playlists-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+        <div id="user-playlists-empty" class="glass-card rounded-2xl p-6 text-center">
+          <i data-lucide="disc" class="w-8 h-8 text-gray-500 mx-auto mb-2"></i>
+          <p class="text-sm font-semibold text-white">Nenhuma playlist criada ainda</p>
+          <p class="text-xs text-gray-400 mt-1 mb-3">Crie sua primeira playlist e adicione suas músicas importadas.</p>
+          <button onclick="openCreatePlaylistModal()" class="bg-vinil-500 hover:bg-vinil-400 text-white font-bold text-xs px-4 py-2 rounded-full active:scale-95 transition">
+            Criar Agora
+          </button>
+        </div>
+      </section>
+
+      <!-- Playlists Salvas da Comunidade -->
+      <section id="saved-community-section" class="mb-6 hidden">
+        <h2 class="text-sm font-bold text-gray-200 mb-3">Playlists Salvas</h2>
+        <div id="saved-community-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+      </section>
+
+      <!-- Faixas Importadas na Biblioteca -->
+      <section id="local-tracks-section" class="hidden mb-6">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-bold text-vinil-400">Faixas Importadas (<span id="local-tracks-count">0</span>)</h2>
+          <button onclick="playLocalList()" class="text-xs font-semibold text-white hover:underline">Tocar todas</button>
+        </div>
+        <div id="local-tracks-list" class="space-y-2"></div>
+      </section>
+    </main>
+
+    <!-- ================= ABA 4: COMUNIDADE ================= -->
+    <main id="view-community" class="main-content-pad px-4 sm:px-6 flex-1 hidden">
+      <header class="py-3 mb-4 border-b border-white/10">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="font-display text-xl font-extrabold">Comunidade</h1>
+            <p class="text-xs text-gray-400 mt-0.5">Suas playlists compartilhadas e coleções salvas</p>
+          </div>
+          <button onclick="openCreatePlaylistModal()" class="px-3 py-2 rounded-full bg-vinil-500 hover:bg-vinil-400 text-white text-xs font-bold active:scale-95 transition">
+            + Nova Playlist
+          </button>
+        </div>
+
+        <div class="relative flex items-center mt-3">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none"></i>
+          <input
+            type="search"
+            id="community-search-input"
+            placeholder="Filtrar playlists salvas ou criadas..."
+            class="w-full bg-ardosia-800 text-white placeholder-gray-400 pl-10 pr-4 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-vinil-500 text-sm"
+          />
+        </div>
+      </header>
+
+      <section>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-gray-200">Playlists Disponíveis</h2>
+          <span id="community-count" class="text-xs text-gray-400">0 playlists</span>
+        </div>
+
+        <div id="community-playlists-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+        <div id="community-empty-state" class="glass-card rounded-2xl p-6 text-center">
+          <i data-lucide="users" class="w-8 h-8 text-gray-500 mx-auto mb-2"></i>
+          <p class="text-sm font-semibold text-white">Nenhuma playlist na comunidade ainda</p>
+          <p class="text-xs text-gray-400 mt-1 mb-3">Crie uma playlist pública para listar aqui ou adicione músicas da sua biblioteca.</p>
+          <button onclick="openCreatePlaylistModal()" class="bg-vinil-500 hover:bg-vinil-400 text-white font-bold text-xs px-4 py-2 rounded-full active:scale-95 transition">
+            Criar Playlist
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= ABA 5: CONTA ================= -->
+    <main id="view-account" class="main-content-pad px-4 sm:px-6 flex-1 hidden">
+      <header class="py-3 mb-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h1 class="font-display text-xl font-extrabold">Minha Conta</h1>
+          <p class="text-xs text-gray-400 mt-0.5">Perfil, tópicos e dados salvos no navegador</p>
+        </div>
+        <span id="cloud-status-pill" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-ardosia-800 text-gray-200 border border-white/10 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-vinil-500"></span>
+          LocalStorage
+        </span>
+      </header>
+
+      <!-- Cartão de Perfil -->
+      <section class="glass-card rounded-3xl p-5 mb-6">
+        <div class="flex items-center gap-4">
+          <div id="account-avatar-large" class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-vinil-600 to-vinil-400 flex items-center justify-center text-2xl font-extrabold text-white shrink-0 shadow-lg">
+            O
+          </div>
+          <div class="min-w-0 flex-1">
+            <h2 id="account-display-name" class="text-lg font-extrabold text-white truncate">Ouvinte Vitrola</h2>
+            <p id="account-email-text" class="text-xs text-gray-400 truncate">Preferências, tópicos e playlists salvos localmente</p>
+            <p id="account-bio-text" class="text-xs text-gray-300 mt-1 line-clamp-2">Coleção pessoal na Vitrola.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mt-5 pt-4 border-t border-white/10 text-center">
+          <div class="bg-ardosia-900 rounded-2xl py-2.5 px-2">
+            <p id="stat-playlists" class="text-base font-extrabold text-white">0</p>
+            <p class="text-[11px] text-gray-400">Playlists</p>
+          </div>
+          <div class="bg-ardosia-900 rounded-2xl py-2.5 px-2">
+            <p id="stat-topics" class="text-base font-extrabold text-vinil-400">0</p>
+            <p class="text-[11px] text-gray-400">Tópicos</p>
+          </div>
+          <div class="bg-ardosia-900 rounded-2xl py-2.5 px-2">
+            <p id="stat-likes" class="text-base font-extrabold text-gray-200">0</p>
+            <p class="text-[11px] text-gray-400">Curtidas</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Edição de Perfil -->
+      <section class="glass-card rounded-3xl p-5 space-y-3">
+        <h3 class="text-sm font-bold text-white">Editar Perfil</h3>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Nome de exibição</label>
+          <input type="text" id="profile-edit-name" placeholder="Seu nome ou apelido" class="w-full bg-ardosia-900 text-white px-3.5 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-vinil-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Bio curta</label>
+          <input type="text" id="profile-edit-bio" placeholder="Ex: Minhas faixas organizadas por tópicos" class="w-full bg-ardosia-900 text-white px-3.5 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-vinil-500" />
+        </div>
+        <div class="pt-1">
+          <button onclick="saveProfileEdits()" class="w-full bg-vinil-500 hover:bg-vinil-400 active:scale-[0.99] text-white font-bold text-xs py-3 rounded-xl transition">
+            Salvar Alterações
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MINI-PLAYER INTERATIVO COM SCRUBBING       -->
+    <!-- ========================================== -->
+    <div id="mini-player" class="hidden fixed left-2 right-2 sm:left-auto sm:right-auto sm:w-full sm:max-w-3xl mini-player-pos z-30 transition-all duration-300">
+      <div class="glass border border-white/15 rounded-2xl shadow-2xl shadow-black/80 overflow-hidden">
+        <div id="mini-scrub-bar" class="scrub-track w-full h-2 bg-white/10 relative">
+          <div id="mini-progress-bar" class="h-full bg-gradient-to-r from-vinil-500 to-vinil-400 w-0 pointer-events-none"></div>
+        </div>
+
+        <div class="flex items-center justify-between p-2 sm:p-2.5 gap-2.5">
+          <div onclick="openFullPlayer()" class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer active:opacity-80">
+            <div class="relative w-11 h-11 rounded-xl overflow-hidden bg-ardosia-800 shrink-0 shadow-md border border-white/10 flex items-center justify-center text-vinil-400 font-extrabold">
+              <span id="mini-cover-badge">♪</span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p id="mini-title" class="text-xs sm:text-sm font-bold text-white truncate">Selecione uma música</p>
+              <div class="flex items-center gap-1.5 text-[11px] text-gray-400">
+                <span id="mini-artist" class="truncate">Vitrola</span>
+                <span class="text-gray-600">•</span>
+                <span id="mini-time-label" class="tabular-nums text-vinil-400 font-medium shrink-0">0:00 / 0:00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openTrackTopicsModal(state.currentTrack, event)" class="p-2 rounded-full text-gray-400 hover:text-white active:scale-90 transition" aria-label="Associar a Tópicos">
+              <i data-lucide="tag" class="w-4 h-4"></i>
+            </button>
+            <button onclick="openAddToPlaylistModal(state.currentTrack, event)" class="p-2 rounded-full text-gray-400 hover:text-white active:scale-90 transition" aria-label="Adicionar à Playlist">
+              <i data-lucide="list-plus" class="w-5 h-5"></i>
+            </button>
+            <button id="mini-like-btn" onclick="toggleFavoriteCurrent(event)" class="p-2 rounded-full text-gray-400 hover:text-white active:scale-90 transition" aria-label="Favoritar">
+              <i data-lucide="heart" class="w-5 h-5"></i>
+            </button>
+            <button id="mini-play-btn" onclick="togglePlayPause(event)" class="w-10 h-10 rounded-full bg-vinil-500 hover:bg-vinil-400 text-white flex items-center justify-center shadow-md active:scale-90 transition" aria-label="Play/Pause">
+              <i id="mini-play-icon" data-lucide="play" class="w-5 h-5 fill-white ml-0.5"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- NAVEGAÇÃO INFERIOR (5 ABAS)                -->
+    <!-- ========================================== -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 glass border-t border-white/10 bottom-nav-pad">
+      <div class="max-w-3xl mx-auto flex items-center justify-around h-16">
+        <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center justify-center w-full h-full gap-1 text-vinil-500 transition">
+          <i data-lucide="home" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Início</span>
+        </button>
+        <button onclick="switchTab('search')" id="nav-search" class="nav-btn flex flex-col items-center justify-center w-full h-full gap-1 text-gray-400 hover:text-gray-200 transition">
+          <i data-lucide="search" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Buscar</span>
+        </button>
+        <button onclick="switchTab('playlists')" id="nav-playlists" class="nav-btn flex flex-col items-center justify-center w-full h-full gap-1 text-gray-400 hover:text-gray-200 transition">
+          <i data-lucide="list-music" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Playlists</span>
+        </button>
+        <button onclick="switchTab('community')" id="nav-community" class="nav-btn flex flex-col items-center justify-center w-full h-full gap-1 text-gray-400 hover:text-gray-200 transition">
+          <i data-lucide="users" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Comunidade</span>
+        </button>
+        <button onclick="switchTab('account')" id="nav-account" class="nav-btn flex flex-col items-center justify-center w-full h-full gap-1 text-gray-400 hover:text-gray-200 transition">
+          <i data-lucide="user-circle-2" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Conta</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- TELA CHEIA: TOCANDO AGORA (FULL PLAYER)    -->
+  <!-- ========================================== -->
+  <div id="full-player" class="closed fixed inset-0 z-50 bg-ardosia-900 flex flex-col justify-between px-5 sm:px-6 overflow-hidden">
+    <div class="max-w-lg w-full mx-auto flex items-center justify-between pt-1">
+      <button onclick="closeFullPlayer()" class="p-2.5 -ml-2 rounded-full hover:bg-white/10 active:scale-90 transition text-gray-200" aria-label="Minimizar">
+        <i data-lucide="chevron-down" class="w-7 h-7"></i>
+      </button>
+      <div class="text-center min-w-0 px-2">
+        <span class="text-[10px] uppercase tracking-widest text-vinil-400 font-bold block">Vitrola • Tocando Agora</span>
+        <span id="full-album-top" class="text-xs font-medium text-gray-300 truncate max-w-[210px] block">Arquivo Local</span>
+      </div>
+      <button onclick="toggleQueueDrawer()" class="p-2.5 -mr-2 rounded-full hover:bg-white/10 active:scale-90 transition text-gray-200" aria-label="Fila">
+        <i data-lucide="list-ordered" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Disco / Card Central -->
+    <div id="full-artwork-container" class="max-w-lg w-full mx-auto my-auto flex flex-col items-center justify-center py-2">
+      <div class="w-60 h-60 sm:w-72 sm:h-72 rounded-3xl bg-gradient-to-br from-ardosia-800 via-ardosia-750 to-[#2b1418] flex flex-col items-center justify-center p-6 shadow-2xl border border-white/10 text-center">
+        <img src="./icons/logo-vitrola.png" alt="Logo Vitrola" class="w-28 h-28 rounded-2xl object-cover mb-4 shadow-xl border border-white/10" />
+        <p id="full-topics-caption" class="text-xs font-semibold text-vinil-400 line-clamp-2">Sem tópico associado</p>
+      </div>
+    </div>
+
+    <!-- Gaveta da Fila -->
+    <div id="queue-drawer" class="hidden max-w-lg w-full mx-auto my-auto flex-1 overflow-y-auto no-scrollbar py-2 space-y-2 max-h-[45vh]">
+      <div class="flex items-center justify-between pb-2 border-b border-white/10 sticky top-0 bg-ardosia-900/95 backdrop-blur-md z-10">
+        <span class="text-xs font-bold uppercase tracking-wider text-vinil-400">Fila de Reprodução (<span id="queue-count">0</span>)</span>
+        <button onclick="toggleQueueDrawer()" class="text-xs text-gray-400 hover:text-white">Ver capa</button>
+      </div>
+      <div id="queue-list-container" class="space-y-1.5"></div>
+    </div>
+
+    <!-- Informações + Barra de Tempo + Controles -->
+    <div class="max-w-lg w-full mx-auto space-y-4 pb-1">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0 flex-1">
+          <h2 id="full-title" class="font-display text-xl sm:text-2xl font-extrabold text-white truncate">Nome da Música</h2>
+          <p id="full-artist" class="text-sm text-gray-400 font-medium truncate mt-0.5">Áudio Local</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openTrackTopicsModal(state.currentTrack)" class="p-2.5 rounded-full bg-ardosia-800 hover:bg-ardosia-750 active:scale-90 transition text-gray-200" aria-label="Tópicos da Faixa">
+            <i data-lucide="tag" class="w-5 h-5"></i>
+          </button>
+          <button onclick="openAddToPlaylistModal(state.currentTrack)" class="p-2.5 rounded-full bg-ardosia-800 hover:bg-ardosia-750 active:scale-90 transition text-white" aria-label="Salvar na Playlist">
+            <i data-lucide="list-plus" class="w-5 h-5"></i>
+          </button>
+          <button id="full-like-btn" onclick="toggleFavoriteCurrent()" class="p-2.5 rounded-full bg-ardosia-800 hover:bg-ardosia-750 active:scale-90 transition" aria-label="Curtir">
+            <i data-lucide="heart" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Tempo com Scrubbing -->
+      <div class="relative pt-3">
+        <div id="scrub-tooltip" class="hidden absolute -top-5 -translate-x-1/2 bg-vinil-500 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-lg pointer-events-none tabular-nums">
+          0:00 / 0:00
+        </div>
+
+        <div id="full-scrub-track" class="scrub-track relative w-full h-6 flex items-center">
+          <div class="w-full h-1.5 bg-ardosia-700 rounded-full overflow-hidden">
+            <div id="full-scrub-fill" class="h-full bg-gradient-to-r from-vinil-500 to-vinil-400 w-0 rounded-full"></div>
+          </div>
+          <div id="full-scrub-thumb" class="w-4 h-4 rounded-full bg-white shadow-md border-2 border-vinil-500 absolute left-0 -translate-x-1/2 transition-transform"></div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] font-semibold text-gray-400 tabular-nums mt-0.5">
+          <span id="current-time">0:00</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-ardosia-800 text-gray-300 border border-white/10">Reprodução Local</span>
+          <span id="total-duration">0:00</span>
+        </div>
+      </div>
+
+      <!-- Controles Principais + -10s / +10s -->
+      <div class="flex items-center justify-between pt-1">
+        <button id="btn-shuffle" onclick="toggleShuffle()" class="p-2.5 rounded-full text-gray-400 hover:text-white active:scale-90 transition relative" aria-label="Aleatório">
+          <i data-lucide="shuffle" class="w-5 h-5"></i>
+          <span id="shuffle-dot" class="hidden w-1 h-1 rounded-full bg-vinil-500 absolute bottom-1 left-1/2 -translate-x-1/2"></span>
+        </button>
+
+        <button onclick="seekRelative(-10)" class="p-2.5 rounded-full text-gray-300 hover:text-white active:scale-90 transition flex flex-col items-center" aria-label="Voltar 10 segundos">
+          <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+          <span class="text-[9px] font-bold mt-0.5">-10s</span>
+        </button>
+
+        <button onclick="playPrevious()" class="p-2.5 rounded-full text-white hover:bg-white/10 active:scale-90 transition" aria-label="Anterior">
+          <i data-lucide="skip-back" class="w-6 h-6 fill-white"></i>
+        </button>
+
+        <button id="full-play-btn" onclick="togglePlayPause()" class="w-16 h-16 rounded-full bg-vinil-500 hover:bg-vinil-400 text-white flex items-center justify-center shadow-xl shadow-vinil-500/30 active:scale-95 transition" aria-label="Play/Pause">
+          <i id="full-play-icon" data-lucide="play" class="w-7 h-7 fill-white ml-0.5"></i>
+        </button>
+
+        <button onclick="playNext()" class="p-2.5 rounded-full text-white hover:bg-white/10 active:scale-90 transition" aria-label="Próxima">
+          <i data-lucide="skip-forward" class="w-6 h-6 fill-white"></i>
+        </button>
+
+        <button onclick="seekRelative(10)" class="p-2.5 rounded-full text-gray-300 hover:text-white active:scale-90 transition flex flex-col items-center" aria-label="Avançar 10 segundos">
+          <i data-lucide="rotate-cw" class="w-5 h-5"></i>
+          <span class="text-[9px] font-bold mt-0.5">+10s</span>
+        </button>
+
+        <button id="btn-repeat" onclick="toggleRepeat()" class="p-2.5 rounded-full text-gray-400 hover:text-white active:scale-90 transition relative" aria-label="Repetir">
+          <i data-lucide="repeat" class="w-5 h-5"></i>
+          <span id="repeat-dot" class="hidden w-1 h-1 rounded-full bg-vinil-500 absolute bottom-1 left-1/2 -translate-x-1/2"></span>
+        </button>
+      </div>
+
+      <!-- Volume -->
+      <div class="flex items-center gap-3 px-2 pt-1">
+        <i data-lucide="volume-1" class="w-4 h-4 text-gray-400 shrink-0"></i>
+        <input type="range" id="volume-slider" min="0" max="1" step="0.02" value="1" class="w-full accent-vinil-500 h-1 bg-ardosia-700 rounded-lg cursor-pointer" />
+        <i data-lucide="volume-2" class="w-4 h-4 text-gray-400 shrink-0"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 1: CRIAR / RENOMEAR TÓPICO           -->
+  <!-- ========================================== -->
+  <div id="topic-modal" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+    <div class="bg-ardosia-800 border border-white/15 rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="topic-modal-title" class="font-display text-lg font-extrabold text-white">Novo Tópico</h3>
+        <button onclick="closeTopicModal()" class="p-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="topic-form" onsubmit="handleSaveTopic(event)" class="space-y-3">
+        <div>
+          <label for="topic-name-input" class="block text-xs font-semibold text-gray-300 mb-1">Nome do tópico</label>
+          <input type="text" id="topic-name-input" required maxlength="45" placeholder="Digite o nome do seu tópico..." class="w-full bg-ardosia-900 text-white px-3.5 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-vinil-500" />
+        </div>
+        <div class="flex items-center gap-2 pt-2">
+          <button type="button" onclick="closeTopicModal()" class="flex-1 py-3 rounded-xl bg-ardosia-900 text-gray-300 font-semibold text-xs border border-white/10">Cancelar</button>
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-vinil-500 hover:bg-vinil-400 text-white font-bold text-xs shadow-lg shadow-vinil-500/20">Salvar Tópico</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 2: ASSOCIAR MÚSICA A TÓPICOS         -->
+  <!-- ========================================== -->
+  <div id="assign-topic-modal" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+    <div class="bg-ardosia-800 border border-white/15 rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl max-h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <div class="min-w-0 pr-2">
+          <h3 class="font-display text-base font-extrabold text-white">Tópicos da Faixa</h3>
+          <p id="assign-topic-track-name" class="text-xs text-vinil-400 truncate mt-0.5">Música selecionada</p>
+        </div>
+        <button onclick="closeAssignTopicModal()" class="p-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <button onclick="closeAssignTopicModal(); openTopicModal();" class="w-full py-2.5 px-3 rounded-xl bg-vinil-500/15 border border-vinil-500/30 text-vinil-400 font-bold text-xs flex items-center justify-center gap-1.5">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        Criar Novo Tópico
+      </button>
+
+      <div id="assign-topic-checklist" class="overflow-y-auto no-scrollbar space-y-2 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 3: CRIAR PLAYLIST                    -->
+  <!-- ========================================== -->
+  <div id="create-playlist-modal" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+    <div class="bg-ardosia-800 border border-white/15 rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-lg font-extrabold text-white">Nova Playlist</h3>
+        <button onclick="closeCreatePlaylistModal()" class="p-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Nome da Playlist *</label>
+          <input type="text" id="new-playlist-name" placeholder="Ex: Seleção da Tarde" class="w-full bg-ardosia-900 text-white px-3.5 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-vinil-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1">Descrição (opcional)</label>
+          <textarea id="new-playlist-desc" rows="2" placeholder="Descrição da sua playlist..." class="w-full bg-ardosia-900 text-white px-3.5 py-2 rounded-xl border border-white/10 focus:outline-none focus:border-vinil-500"></textarea>
+        </div>
+        <label class="flex items-center justify-between p-3 rounded-xl bg-ardosia-900 border border-white/10 cursor-pointer">
+          <div>
+            <span class="text-xs font-bold text-white block">Exibir na Comunidade</span>
+            <span class="text-[11px] text-gray-400">Lista esta playlist na aba Comunidade</span>
+          </div>
+          <input type="checkbox" id="new-playlist-public" checked class="w-5 h-5 accent-vinil-500 rounded" />
+        </label>
+      </div>
+      <div class="flex items-center gap-2 pt-2">
+        <button onclick="closeCreatePlaylistModal()" class="flex-1 py-3 rounded-xl bg-ardosia-900 text-gray-300 font-semibold text-xs border border-white/10">Cancelar</button>
+        <button onclick="confirmCreatePlaylist()" class="flex-1 py-3 rounded-xl bg-vinil-500 hover:bg-vinil-400 text-white font-bold text-xs shadow-lg shadow-vinil-500/20">Criar Playlist</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 4: ADICIONAR MÚSICA A PLAYLISTS      -->
+  <!-- ========================================== -->
+  <div id="add-to-playlist-modal" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
+    <div class="bg-ardosia-800 border border-white/15 rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl max-h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <div class="min-w-0 pr-2">
+          <h3 class="font-display text-base font-extrabold text-white">Adicionar à Playlist</h3>
+          <p id="modal-track-name" class="text-xs text-vinil-400 truncate mt-0.5">Música selecionada</p>
+        </div>
+        <button onclick="closeAddToPlaylistModal()" class="p-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <button onclick="closeAddToPlaylistModal(); openCreatePlaylistModal(true);" class="w-full py-2.5 px-3 rounded-xl bg-vinil-500/15 border border-vinil-500/30 text-vinil-400 font-bold text-xs flex items-center justify-center gap-1.5">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        Criar Nova Playlist com esta Música
+      </button>
+
+      <div id="modal-playlists-checklist" class="overflow-y-auto no-scrollbar space-y-2 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 5: DETALHES DE PLAYLIST              -->
+  <!-- ========================================== -->
+  <div id="playlist-detail-modal" class="hidden fixed inset-0 z-[65] bg-ardosia-900 overflow-y-auto">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-4 pb-36">
+      <div class="flex items-center justify-between mb-4">
+        <button onclick="closePlaylistDetailModal()" class="p-2.5 -ml-2 rounded-full bg-ardosia-800 border border-white/10 text-white active:scale-90 transition">
+          <i data-lucide="arrow-left" class="w-5 h-5"></i>
+        </button>
+        <div id="detail-owner-actions" class="flex items-center gap-2"></div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center sm:items-end gap-4 mb-6 text-center sm:text-left">
+        <div class="w-36 h-36 rounded-3xl bg-ardosia-800 border border-white/10 shadow-2xl shrink-0 flex items-center justify-center text-vinil-400">
+          <i data-lucide="disc-3" class="w-14 h-14"></i>
+        </div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <span id="detail-badge" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-vinil-500/20 text-vinil-400">Playlist</span>
+          <h2 id="detail-title" class="font-display text-2xl font-extrabold text-white">Título</h2>
+          <p id="detail-creator" class="text-xs font-semibold text-gray-300">Por Ouvinte Vitrola</p>
+          <p id="detail-desc" class="text-xs text-gray-400"></p>
+          <div class="pt-2 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            <button id="detail-play-all-btn" class="bg-vinil-500 hover:bg-vinil-400 active:scale-95 text-white font-bold text-xs px-5 py-2.5 rounded-full flex items-center gap-1.5 shadow-lg">
+              <i data-lucide="play" class="w-4 h-4 fill-white"></i>
+              Ouvir Playlist
+            </button>
+            <button id="detail-follow-btn" class="hidden bg-ardosia-800 hover:bg-ardosia-750 border border-white/10 active:scale-95 text-white font-semibold text-xs px-4 py-2.5 rounded-full flex items-center gap-1.5">
+              <i data-lucide="bookmark" class="w-4 h-4"></i>
+              <span>Salvar na Biblioteca</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="detail-tracks-list" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- LÓGICA COMPLETA DO VITROLA (SEM DADOS PRÉ-CARREGADOS) -->
+  <!-- ========================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'vitrola_local_state_v1';
+
+      const state = {
+        profile: {
+          displayName: 'Ouvinte Vitrola',
+          bio: 'Coleção pessoal na Vitrola.'
+        },
+        currentTab: 'home',
+        searchSubtab: 'tracks',
+        searchQuery: '',
+        communityFilter: '',
+        selectedTopicId: 'all', // 'all' | <topicId>
+        topics: [], // { id, name } — criados exclusivamente pelo usuário
+        localTracks: [], // { id, title, artist, album, streamUrl, durationSec, topicIds: [] }
+        favorites: [],
+        userPlaylists: [],
+        savedCommunityPlaylists: [],
+        recentTracks: [],
+        queue: [],
+        currentIndex: -1,
+        currentTrack: null,
+        isPlaying: false,
+        isShuffle: false,
+        repeatMode: 'off', // 'off' | 'all' | 'one'
+        isSeeking: false,
+        isQueueOpen: false,
+        trackPendingForNewPlaylist: null,
+        trackForPlaylistModal: null,
+        trackForTopicModal: null,
+        editingTopicId: null
+      };
+
+      window.state = state;
+
+      const audio = document.getElementById('audio-player');
+      const searchInput = document.getElementById('search-input');
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed.profile && typeof parsed.profile === 'object') {
+            state.profile = {
+              displayName: parsed.profile.displayName || 'Ouvinte Vitrola',
+              bio: parsed.profile.bio || 'Coleção pessoal na Vitrola.'
+            };
+          }
+          if (Array.isArray(parsed.topics)) {
+            state.topics = parsed.topics.filter(t => t && typeof t.id === 'string' && typeof t.name === 'string');
+          }
+          if (typeof parsed.selectedTopicId === 'string') {
+            state.selectedTopicId = parsed.selectedTopicId;
+          }
+          if (Array.isArray(parsed.favorites)) state.favorites = parsed.favorites;
+          if (Array.isArray(parsed.userPlaylists)) state.userPlaylists = parsed.userPlaylists;
+          if (Array.isArray(parsed.savedCommunityPlaylists)) state.savedCommunityPlaylists = parsed.savedCommunityPlaylists;
+          if (Array.isArray(parsed.recentTracks)) state.recentTracks = parsed.recentTracks;
+        } catch (err) {
+          console.warn('Erro ao carregar dados do localStorage:', err);
+        }
+      }
+
+      function saveState() {
+        try {
+          const payload = {
+            profile: state.profile,
+            topics: state.topics,
+            selectedTopicId: state.selectedTopicId,
+            favorites: state.favorites,
+            userPlaylists: state.userPlaylists,
+            savedCommunityPlaylists: state.savedCommunityPlaylists,
+            recentTracks: state.recentTracks
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          console.warn('Erro ao salvar dados no localStorage:', err);
+        }
+      }
+
+      function formatTime(seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+      }
+
+      function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      let toastTimer;
+      window.showToast = function (msg) {
+        const container = document.getElementById('toast-container');
+        document.getElementById('toast-text').textContent = msg;
+        container.classList.remove('opacity-0', '-translate-y-4');
+        container.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          container.classList.add('opacity-0', '-translate-y-4');
+          container.classList.remove('opacity-100', 'translate-y-0');
+        }, 2400);
+      };
+
+      function findTopicById(id) {
+        return state.topics.find(t => t.id === id) || null;
+      }
+
+      function findTrackById(id) {
+        return state.localTracks.find(t => t.id === id) || null;
+      }
+
+      // ==========================================
+      // TÓPICOS CRIADOS PELO USUÁRIO
+      // ==========================================
+      window.openTopicModal = function (topicId = null) {
+        state.editingTopicId = topicId;
+        const titleEl = document.getElementById('topic-modal-title');
+        const inputEl = document.getElementById('topic-name-input');
+        if (topicId) {
+          const tp = findTopicById(topicId);
+          if (!tp) return;
+          titleEl.textContent = 'Renomear Tópico';
+          inputEl.value = tp.name;
+        } else {
+          titleEl.textContent = 'Novo Tópico';
+          inputEl.value = '';
+        }
+        document.getElementById('topic-modal').classList.remove('hidden');
+        setTimeout(() => inputEl.focus(), 80);
+      };
+
+      window.closeTopicModal = function () {
+        document.getElementById('topic-modal').classList.add('hidden');
+        state.editingTopicId = null;
+      };
+
+      window.handleSaveTopic = function (e) {
+        e.preventDefault();
+        const name = document.getElementById('topic-name-input').value.trim();
+        if (!name) return;
+
+        if (state.editingTopicId) {
+          const tp = findTopicById(state.editingTopicId);
+          if (tp) {
+            tp.name = name;
+            showToast(`Tópico renomeado para "${name}"`);
+          }
+        } else {
+          const newTopic = {
+            id: `topic_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name
+          };
+          state.topics.push(newTopic);
+          showToast(`Tópico "${name}" criado!`);
+        }
+
+        saveState();
+        closeTopicModal();
+        refreshAllViews();
+        if (state.trackForTopicModal && !document.getElementById('assign-topic-modal').classList.contains('hidden')) {
+          renderAssignTopicChecklist();
+        }
+      };
+
+      window.deleteTopic = function (topicId) {
+        const tp = findTopicById(topicId);
+        if (!tp) return;
+        state.topics = state.topics.filter(t => t.id !== topicId);
+        state.localTracks.forEach(tr => {
+          tr.topicIds = (tr.topicIds || []).filter(id => id !== topicId);
+        });
+        if (state.selectedTopicId === topicId) {
+          state.selectedTopicId = 'all';
+        }
+        saveState();
+        refreshAllViews();
+        showToast(`Tópico "${tp.name}" removido`);
+      };
+
+      window.selectTopicFilter = function (topicId) {
+        state.selectedTopicId = state.selectedTopicId === topicId ? 'all' : topicId;
+        saveState();
+        refreshAllViews();
+      };
+
+      window.openTrackTopicsModal = function (track, event) {
+        if (event) event.stopPropagation();
+        if (!track) return;
+        const liveTrack = findTrackById(track.id) || track;
+        state.trackForTopicModal = liveTrack;
+        document.getElementById('assign-topic-track-name').textContent = liveTrack.title;
+        renderAssignTopicChecklist();
+        document.getElementById('assign-topic-modal').classList.remove('hidden');
+        lucide.createIcons();
+      };
+
+      window.closeAssignTopicModal = function () {
+        document.getElementById('assign-topic-modal').classList.add('hidden');
+        state.trackForTopicModal = null;
+      };
+
+      function renderAssignTopicChecklist() {
+        const listEl = document.getElementById('assign-topic-checklist');
+        const track = state.trackForTopicModal;
+        if (!track) return;
+
+        if (state.topics.length === 0) {
+          listEl.innerHTML = '<p class="text-xs text-gray-400 text-center py-6">Você ainda não criou nenhum tópico. Clique em "Criar Novo Tópico" acima.</p>';
+          return;
+        }
+
+        const assigned = Array.isArray(track.topicIds) ? track.topicIds : [];
+        listEl.innerHTML = state.topics.map(tp => {
+          const active = assigned.includes(tp.id);
+          return `
+            <button onclick="toggleTrackTopicAssignment('${track.id}', '${tp.id}')" class="w-full flex items-center justify-between p-3 rounded-2xl bg-ardosia-900 hover:bg-ardosia-750 border ${active ? 'border-vinil-500/60' : 'border-white/10'} transition">
+              <span class="text-xs font-bold text-white truncate pr-2">${escapeHtml(tp.name)}</span>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${active ? 'bg-vinil-500 text-white' : 'bg-ardosia-800 text-gray-300'}">
+                ${active ? 'Associado ✓' : '+ Associar'}
+              </span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      window.toggleTrackTopicAssignment = function (trackId, topicId) {
+        const track = findTrackById(trackId) || state.trackForTopicModal;
+        if (!track) return;
+        track.topicIds = Array.isArray(track.topicIds) ? track.topicIds : [];
+        const idx = track.topicIds.indexOf(topicId);
+        if (idx > -1) {
+          track.topicIds.splice(idx, 1);
+        } else {
+          track.topicIds.push(topicId);
+        }
+        renderAssignTopicChecklist();
+        refreshAllViews();
+        if (state.currentTrack && state.currentTrack.id === track.id) {
+          updatePlayerUI(state.currentTrack);
+        }
+      };
+
+      function getFilteredTracks() {
+        const q = (state.searchQuery || '').trim().toLowerCase();
+        return state.localTracks.filter(track => {
+          const tIds = Array.isArray(track.topicIds) ? track.topicIds : [];
+          if (state.selectedTopicId !== 'all' && !tIds.includes(state.selectedTopicId)) {
+            return false;
+          }
+          if (!q) return true;
+          const topicNames = tIds.map(id => findTopicById(id)?.name || '').join(' ').toLowerCase();
+          return track.title.toLowerCase().includes(q) || topicNames.includes(q);
+        });
+      }
+
+      // ==========================================
+      // RENDERIZAÇÃO DE TÓPICOS E LISTAS
+      // ==========================================
+      function renderTopicsUI() {
+        const pillsEl = document.getElementById('home-topic-pills');
+        const gridEl = document.getElementById('user-topics-grid');
+        const searchGridEl = document.getElementById('search-topics-grid');
+
+        const allCount = state.localTracks.length;
+        let pillsHtml = `
+          <button onclick="selectTopicFilter('all')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${
+            state.selectedTopicId === 'all'
+              ? 'bg-vinil-500 text-white'
+              : 'bg-ardosia-900 text-gray-300 hover:bg-ardosia-750 border border-white/10'
+          }">
+            Todas (${allCount})
+          </button>
+        `;
+
+        state.topics.forEach(tp => {
+          const cnt = state.localTracks.filter(tr => (tr.topicIds || []).includes(tp.id)).length;
+          const isSel = state.selectedTopicId === tp.id;
+          pillsHtml += `
+            <button onclick="selectTopicFilter('${tp.id}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition active:scale-95 ${
+              isSel
+                ? 'bg-vinil-500 text-white'
+                : 'bg-ardosia-900 text-gray-300 hover:bg-ardosia-750 border border-white/10'
+            }">
+              ${escapeHtml(tp.name)} (${cnt})
+            </button>
+          `;
+        });
+        pillsEl.innerHTML = pillsHtml;
+
+        if (state.topics.length === 0) {
+          gridEl.innerHTML = `
+            <div class="col-span-full rounded-xl bg-ardosia-900 border border-dashed border-white/15 p-4 text-center">
+              <p class="text-xs font-semibold text-gray-300">Nenhum tópico criado ainda.</p>
+              <p class="text-[11px] text-gray-400 mt-0.5">Toque em "+ Criar Tópico" para criar o seu primeiro tópico.</p>
+            </div>
+          `;
+          searchGridEl.innerHTML = `<p class="col-span-full text-xs text-gray-400">Crie tópicos para filtrar suas músicas por aqui.</p>`;
+        } else {
+          gridEl.innerHTML = state.topics.map(tp => {
+            const cnt = state.localTracks.filter(tr => (tr.topicIds || []).includes(tp.id)).length;
+            const isSel = state.selectedTopicId === tp.id;
+            return `
+              <div class="rounded-xl p-3 border transition flex items-center justify-between gap-2 ${
+                isSel ? 'bg-ardosia-750 border-vinil-500/60' : 'bg-ardosia-900 border-white/10'
+              }">
+                <button onclick="selectTopicFilter('${tp.id}')" class="text-left min-w-0 flex-1">
+                  <p class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(tp.name)}</p>
+                  <p class="text-[11px] text-gray-400">${cnt} música(s)</p>
+                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openTopicModal('${tp.id}')" class="px-2 py-1 rounded-lg bg-ardosia-800 hover:bg-ardosia-750 text-[11px] font-semibold text-gray-200">
+                    Editar
+                  </button>
+                  <button onclick="deleteTopic('${tp.id}')" class="px-2 py-1 rounded-lg bg-ardosia-800 hover:bg-red-700/40 text-[11px] font-semibold text-gray-300 hover:text-red-300">
+                    Excluir
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          searchGridEl.innerHTML = state.topics.map(tp => {
+            const isSel = state.selectedTopicId === tp.id;
+            return `
+              <button onclick="selectTopicFilter('${tp.id}')" class="p-3 rounded-xl border text-left transition active:scale-95 ${
+                isSel ? 'bg-vinil-500/20 border-vinil-500 text-white' : 'bg-ardosia-800 hover:bg-ardosia-750 border-white/10 text-gray-200'
+              }">
+                <p class="text-xs sm:text-sm font-bold truncate">${escapeHtml(tp.name)}</p>
+              </button>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderTrackList(tracks, container) {
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (!tracks || tracks.length === 0) {
+          container.innerHTML = `
+            <div class="glass-card rounded-2xl p-7 text-center space-y-1.5">
+              <p class="text-sm font-bold text-white">Nenhuma música por aqui</p>
+              <p class="text-xs text-gray-400">Importe arquivos de áudio do seu dispositivo para começar a ouvir.</p>
+            </div>
+          `;
+          return;
+        }
+
+        tracks.forEach((track, index) => {
+          const isCurrent = state.currentTrack && state.currentTrack.id === track.id;
+          const isLiked = state.favorites.some(item => item.id === track.id);
+          const durationLabel = track.durationSec > 0 ? formatTime(track.durationSec) : 'Local';
+          const topicNames = (track.topicIds || []).map(id => findTopicById(id)?.name).filter(Boolean);
+
+          const row = document.createElement('div');
+          row.className = `flex items-center justify-between gap-2.5 p-2.5 rounded-2xl transition cursor-pointer ${
+            isCurrent ? 'bg-vinil-500/15 border border-vinil-500/40' : 'bg-ardosia-800/80 hover:bg-ardosia-750 border border-white/5'
+          }`;
+
+          row.innerHTML = `
+            <div class="flex items-center gap-3 flex-1 min-w-0">
+              <div class="relative w-11 h-11 rounded-xl overflow-hidden bg-ardosia-900 border border-white/10 shrink-0 flex items-center justify-center text-xs font-extrabold text-white">
+                ${
+                  isCurrent
+                    ? `<div class="flex items-end gap-[2px] h-4 ${state.isPlaying ? '' : 'paused'}">
+                         <span class="eq-bar"></span>
+                         <span class="eq-bar"></span>
+                         <span class="eq-bar"></span>
+                         <span class="eq-bar"></span>
+                       </div>`
+                    : `<span>${index + 1}</span>`
+                }
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-bold truncate ${isCurrent ? 'text-vinil-400' : 'text-white'}">${escapeHtml(track.title)}</p>
+                <div class="flex items-center gap-1.5 text-[11px] text-gray-400 mt-0.5 truncate">
+                  <span class="tabular-nums shrink-0">${durationLabel}</span>
+                  ${
+                    topicNames.length > 0
+                      ? `<span class="text-gray-600">•</span><span class="text-vinil-400 font-semibold truncate">${escapeHtml(topicNames.join(', '))}</span>`
+                      : ''
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button class="btn-topic-row p-2 rounded-full text-gray-400 hover:text-white active:scale-90 transition" aria-label="Tópicos">
+                <i data-lucide="tag" class="w-4 h-4"></i>
+              </button>
+              <button class="btn-add-pl p-2 rounded-full text-gray-400 hover:text-white active:scale-90 transition" aria-label="Adicionar à playlist">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+              </button>
+              <button class="btn-like-row p-2 rounded-full active:scale-90 transition ${isLiked ? 'text-vinil-500' : 'text-gray-400 hover:text-gray-200'}" aria-label="Curtir">
+                <i data-lucide="heart" class="w-5 h-5 ${isLiked ? 'fill-vinil-500' : ''}"></i>
+              </button>
+            </div>
+          `;
+
+          row.querySelector('.btn-topic-row').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openTrackTopicsModal(track, e);
+          });
+
+          row.querySelector('.btn-add-pl').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openAddToPlaylistModal(track, e);
+          });
+
+          row.querySelector('.btn-like-row').addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleFavoriteTrack(track);
+          });
+
+          row.addEventListener('click', () => {
+            startPlaybackFromList(tracks, index);
+          });
+
+          container.appendChild(row);
+        });
+
+        lucide.createIcons();
+      }
+
+      function refreshAllListsHighlight() {
+        const filtered = getFilteredTracks();
+        const selectedTopic = state.selectedTopicId !== 'all' ? findTopicById(state.selectedTopicId) : null;
+        document.getElementById('home-list-title').textContent = selectedTopic
+          ? `Tópico: ${selectedTopic.name}`
+          : 'Suas Faixas Importadas';
+        document.getElementById('home-results-count').textContent = `${filtered.length} faixa(s)`;
+        renderTrackList(filtered, document.getElementById('home-tracks-list'));
+
+        document.getElementById('search-results-count').textContent = `${filtered.length} faixa(s)`;
+        renderTrackList(filtered, document.getElementById('search-tracks-list'));
+
+        if (state.localTracks.length > 0) {
+          renderTrackList(state.localTracks, document.getElementById('local-tracks-list'));
+        }
+      }
+
+      function renderRecentTracks() {
+        const section = document.getElementById('recent-section');
+        const strip = document.getElementById('recent-tracks-strip');
+        const countEl = document.getElementById('recent-count');
+        const activeRecents = state.recentTracks.filter(t => findTrackById(t.id));
+
+        if (activeRecents.length === 0) {
+          section.classList.add('hidden');
+          return;
+        }
+
+        section.classList.remove('hidden');
+        countEl.textContent = `${activeRecents.length} faixa(s)`;
+        strip.innerHTML = activeRecents.map((t, idx) => `
+          <div onclick="startPlaybackFromList(state.recentTracks.filter(x => !!x), ${idx})" class="w-28 shrink-0 cursor-pointer active:scale-95 transition glass-card rounded-2xl p-3">
+            <div class="w-10 h-10 rounded-xl bg-ardosia-900 border border-white/10 flex items-center justify-center text-vinil-400 font-extrabold mb-2">♪</div>
+            <p class="text-xs font-bold text-white truncate">${escapeHtml(t.title)}</p>
+            <p class="text-[10px] text-gray-400 truncate mt-0.5">${t.durationSec > 0 ? formatTime(t.durationSec) : 'Áudio Local'}</p>
+          </div>
+        `).join('');
+      }
+
+      // ==========================================
+      // PLAYLISTS E COMUNIDADE
+      // ==========================================
+      window.openCreatePlaylistModal = function (withPendingTrack = false) {
+        if (!withPendingTrack) state.trackPendingForNewPlaylist = null;
+        document.getElementById('new-playlist-name').value = '';
+        document.getElementById('new-playlist-desc').value = '';
+        document.getElementById('new-playlist-public').checked = true;
+        document.getElementById('create-playlist-modal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('new-playlist-name').focus(), 80);
+      };
+
+      window.closeCreatePlaylistModal = function () {
+        document.getElementById('create-playlist-modal').classList.add('hidden');
+      };
+
+      window.confirmCreatePlaylist = function () {
+        const name = document.getElementById('new-playlist-name').value.trim();
+        const desc = document.getElementById('new-playlist-desc').value.trim();
+        const isPublic = document.getElementById('new-playlist-public').checked;
+        if (!name) {
+          showToast('Digite um nome para a playlist.');
+          return;
+        }
+
+        const initialTracks = state.trackPendingForNewPlaylist ? [state.trackPendingForNewPlaylist] : [];
+        const newPl = {
+          id: `pl_${Date.now()}`,
+          name,
+          description: desc,
+          isPublic,
+          creatorName: state.profile.displayName || 'Ouvinte Vitrola',
+          tracks: initialTracks,
+          createdAt: Date.now()
+        };
+
+        state.userPlaylists.unshift(newPl);
+        state.trackPendingForNewPlaylist = null;
+        saveState();
+        closeCreatePlaylistModal();
+        refreshAllViews();
+        showToast(`Playlist "${name}" criada!`);
+      };
+
+      window.openAddToPlaylistModal = function (track, event) {
+        if (event) event.stopPropagation();
+        if (!track) return;
+        state.trackForPlaylistModal = track;
+        state.trackPendingForNewPlaylist = track;
+        document.getElementById('modal-track-name').textContent = track.title;
+
+        const listEl = document.getElementById('modal-playlists-checklist');
+        if (state.userPlaylists.length === 0) {
+          listEl.innerHTML = `<p class="text-xs text-gray-400 text-center py-6">Você ainda não criou nenhuma playlist. Toque no botão acima para criar.</p>`;
+        } else {
+          listEl.innerHTML = state.userPlaylists.map(pl => {
+            const alreadyIn = (pl.tracks || []).some(t => t.id === track.id);
+            return `
+              <button onclick="toggleTrackInUserPlaylist('${pl.id}')" class="w-full flex items-center justify-between p-3 rounded-2xl bg-ardosia-900 hover:bg-ardosia-750 border ${alreadyIn ? 'border-vinil-500/60' : 'border-white/10'} transition">
+                <div class="text-left min-w-0">
+                  <p class="text-xs font-bold text-white truncate">${escapeHtml(pl.name)}</p>
+                  <p class="text-[11px] text-gray-400">${(pl.tracks || []).length} música(s)</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${alreadyIn ? 'bg-vinil-500 text-white' : 'bg-ardosia-800 text-gray-200'}">
+                  ${alreadyIn ? 'Salva ✓' : '+ Adicionar'}
+                </span>
+              </button>
+            `;
+          }).join('');
+        }
+
+        document.getElementById('add-to-playlist-modal').classList.remove('hidden');
+        lucide.createIcons();
+      };
+
+      window.closeAddToPlaylistModal = function () {
+        document.getElementById('add-to-playlist-modal').classList.add('hidden');
+      };
+
+      window.toggleTrackInUserPlaylist = function (playlistId) {
+        const track = state.trackForPlaylistModal;
+        const pl = state.userPlaylists.find(p => p.id === playlistId);
+        if (!track || !pl) return;
+        pl.tracks = pl.tracks || [];
+        const idx = pl.tracks.findIndex(t => t.id === track.id);
+        if (idx > -1) {
+          pl.tracks.splice(idx, 1);
+          showToast(`Removida de "${pl.name}"`);
+        } else {
+          pl.tracks.push(track);
+          showToast(`Adicionada a "${pl.name}"!`);
+        }
+        saveState();
+        refreshAllViews();
+        openAddToPlaylistModal(track);
+      };
+
+      function renderUserPlaylists() {
+        const grid = document.getElementById('user-playlists-grid');
+        const empty = document.getElementById('user-playlists-empty');
+        document.getElementById('user-playlists-count').textContent = state.userPlaylists.length;
+
+        const searchGrid = document.getElementById('search-playlists-grid');
+        const q = (state.searchQuery || '').trim().toLowerCase();
+        const matchingPl = state.userPlaylists.filter(pl => !q || pl.name.toLowerCase().includes(q));
+        document.getElementById('search-playlists-count').textContent = `${matchingPl.length} playlist(s)`;
+
+        const cardsHtml = matchingPl.map(pl => {
+          const realIdx = state.userPlaylists.findIndex(x => x.id === pl.id);
+          return `
+            <div onclick="openUserPlaylistDetail(${realIdx})" class="glass-card hover:bg-ardosia-750 active:scale-[0.98] transition rounded-2xl p-3 cursor-pointer">
+              <div class="flex items-center justify-between mb-2">
+                <span class="w-9 h-9 rounded-xl bg-ardosia-900 border border-white/10 flex items-center justify-center text-vinil-400 font-extrabold">♪</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-vinil-500/15 text-vinil-400">
+                  ${pl.isPublic ? 'Pública' : 'Privada'}
+                </span>
+              </div>
+              <h3 class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(pl.name)}</h3>
+              <p class="text-[11px] text-gray-400">${(pl.tracks || []).length} música(s)</p>
+            </div>
+          `;
+        }).join('');
+
+        searchGrid.innerHTML = cardsHtml || '<p class="col-span-full text-xs text-gray-400">Nenhuma playlist encontrada.</p>';
+
+        if (state.userPlaylists.length === 0) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+
+        empty.classList.add('hidden');
+        grid.innerHTML = state.userPlaylists.map((pl, idx) => `
+          <div onclick="openUserPlaylistDetail(${idx})" class="glass-card hover:bg-ardosia-750 active:scale-[0.98] transition rounded-2xl p-3 cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="w-9 h-9 rounded-xl bg-ardosia-900 border border-white/10 flex items-center justify-center text-vinil-400 font-extrabold">♪</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-vinil-500/15 text-vinil-400">
+                ${pl.isPublic ? 'Pública' : 'Privada'}
+              </span>
+            </div>
+            <h3 class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(pl.name)}</h3>
+            <p class="text-[11px] text-gray-400">${(pl.tracks || []).length} música(s)</p>
+          </div>
+        `).join('');
+      }
+
+      function renderCommunityView() {
+        const grid = document.getElementById('community-playlists-grid');
+        const empty = document.getElementById('community-empty-state');
+        const filter = (state.communityFilter || '').trim().toLowerCase();
+
+        const combined = [
+          ...state.userPlaylists.filter(p => p.isPublic),
+          ...state.savedCommunityPlaylists
+        ].filter(pl => !filter || pl.name.toLowerCase().includes(filter) || (pl.creatorName || '').toLowerCase().includes(filter));
+
+        document.getElementById('community-count').textContent = `${combined.length} playlist(s)`;
+
+        if (combined.length === 0) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+
+        empty.classList.add('hidden');
+        grid.innerHTML = combined.map(pl => {
+          const userIdx = state.userPlaylists.findIndex(u => u.id === pl.id);
+          const clickAction = userIdx > -1 ? `openUserPlaylistDetail(${userIdx})` : '';
+          return `
+            <div ${clickAction ? `onclick="${clickAction}"` : ''} class="glass-card hover:bg-ardosia-750 active:scale-[0.98] transition rounded-2xl p-3 cursor-pointer">
+              <div class="flex items-center justify-between mb-2">
+                <span class="w-9 h-9 rounded-xl bg-ardosia-900 border border-white/10 flex items-center justify-center text-vinil-400 font-extrabold">♪</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-vinil-500/15 text-vinil-400">${(pl.tracks || []).length} faixas</span>
+              </div>
+              <h3 class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(pl.name)}</h3>
+              <p class="text-[11px] text-gray-400 truncate">Por ${escapeHtml(pl.creatorName || 'Ouvinte Vitrola')}</p>
+            </div>
+          `;
+        }).join('');
+      }
+
+      window.openUserPlaylistDetail = function (index) {
+        const pl = state.userPlaylists[index];
+        if (!pl) return;
+        document.getElementById('detail-title').textContent = pl.name;
+        document.getElementById('detail-creator').textContent = `Por ${pl.creatorName || state.profile.displayName}`;
+        document.getElementById('detail-desc').textContent = pl.description || '';
+        document.getElementById('detail-badge').textContent = pl.isPublic ? 'Playlist Pública' : 'Playlist Privada';
+        document.getElementById('detail-follow-btn').classList.add('hidden');
+
+        document.getElementById('detail-owner-actions').innerHTML = `
+          <button onclick="deleteUserPlaylist(${index})" class="px-3 py-2 rounded-full bg-red-600/20 text-red-300 border border-red-500/30 text-xs font-bold flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            Excluir
+          </button>
+        `;
+
+        document.getElementById('detail-play-all-btn').onclick = () => {
+          if (pl.tracks && pl.tracks.length > 0) startPlaybackFromList(pl.tracks, 0);
+          else showToast('Esta playlist ainda está vazia.');
+        };
+
+        renderTrackList(pl.tracks || [], document.getElementById('detail-tracks-list'));
+        document.getElementById('playlist-detail-modal').classList.remove('hidden');
+        lucide.createIcons();
+      };
+
+      window.openLikedSongsDetail = function () {
+        document.getElementById('detail-title').textContent = 'Músicas Curtidas';
+        document.getElementById('detail-creator').textContent = `Por ${state.profile.displayName}`;
+        document.getElementById('detail-desc').textContent = 'Suas faixas favoritas na Vitrola.';
+        document.getElementById('detail-badge').textContent = 'Favoritos';
+        document.getElementById('detail-owner-actions').innerHTML = '';
+        document.getElementById('detail-follow-btn').classList.add('hidden');
+
+        document.getElementById('detail-play-all-btn').onclick = () => {
+          if (state.favorites.length > 0) startPlaybackFromList(state.favorites, 0);
+          else showToast('Nenhuma música curtida ainda.');
+        };
+
+        renderTrackList(state.favorites, document.getElementById('detail-tracks-list'));
+        document.getElementById('playlist-detail-modal').classList.remove('hidden');
+        lucide.createIcons();
+      };
+
+      window.deleteUserPlaylist = function (index) {
+        const pl = state.userPlaylists[index];
+        if (!pl) return;
+        state.userPlaylists.splice(index, 1);
+        saveState();
+        closePlaylistDetailModal();
+        refreshAllViews();
+        showToast('Playlist excluída.');
+      };
+
+      window.closePlaylistDetailModal = function () {
+        document.getElementById('playlist-detail-modal').classList.add('hidden');
+      };
+
+      // ==========================================
+      // PLAYER DE ÁUDIO & SCRUBBING
+      // ==========================================
+      window.startPlaybackFromList = function (trackList, index) {
+        if (!Array.isArray(trackList) || trackList.length === 0) return;
+        state.queue = trackList.slice();
+        state.currentIndex = Math.max(0, Math.min(trackList.length - 1, index));
+        playTrack(state.queue[state.currentIndex]);
+      };
+
+      function playTrack(track) {
+        if (!track || !track.streamUrl) return;
+        state.currentTrack = track;
+        audio.src = track.streamUrl;
+        audio.loop = state.repeatMode === 'one';
+        updatePlayerUI(track);
+
+        state.recentTracks = state.recentTracks.filter(t => t.id !== track.id);
+        state.recentTracks.unshift({
+          id: track.id,
+          title: track.title,
+          artist: track.artist,
+          durationSec: track.durationSec || 0
+        });
+        if (state.recentTracks.length > 15) state.recentTracks.length = 15;
+        saveState();
+        renderRecentTracks();
+        refreshAllListsHighlight();
+        if (state.isQueueOpen) renderQueueDrawer();
+
+        audio.play().then(() => {
+          state.isPlaying = true;
+          updatePlayPauseIcons();
+          refreshAllListsHighlight();
+        }).catch(() => {
+          state.isPlaying = false;
+          updatePlayPauseIcons();
+        });
+      }
+
+      window.togglePlayPause = function (e) {
+        if (e) e.stopPropagation();
+        if (!state.currentTrack) {
+          if (state.localTracks.length > 0) startPlaybackFromList(state.localTracks, 0);
+          else showToast('Importe um arquivo de áudio primeiro.');
+          return;
+        }
+        if (audio.paused) {
+          audio.play().then(() => {
+            state.isPlaying = true;
+            updatePlayPauseIcons();
+            refreshAllListsHighlight();
+          }).catch(() => {});
+        } else {
+          audio.pause();
+          state.isPlaying = false;
+          updatePlayPauseIcons();
+          refreshAllListsHighlight();
+        }
+      };
+
+      window.playNext = function (e) {
+        if (e) e.stopPropagation();
+        if (state.queue.length === 0) return;
+        let nextIdx;
+        if (state.isShuffle && state.queue.length > 1) {
+          do {
+            nextIdx = Math.floor(Math.random() * state.queue.length);
+          } while (nextIdx === state.currentIndex);
+        } else {
+          nextIdx = (state.currentIndex + 1) % state.queue.length;
+          if (nextIdx === 0 && state.repeatMode === 'off' && !e) {
+            state.isPlaying = false;
+            updatePlayPauseIcons();
+            return;
+          }
+        }
+        state.currentIndex = nextIdx;
+        playTrack(state.queue[nextIdx]);
+      };
+
+      window.playPrevious = function (e) {
+        if (e) e.stopPropagation();
+        if (state.queue.length === 0) return;
+        if (audio.currentTime > 3) {
+          audio.currentTime = 0;
+          return;
+        }
+        const prevIdx = (state.currentIndex - 1 + state.queue.length) % state.queue.length;
+        state.currentIndex = prevIdx;
+        playTrack(state.queue[prevIdx]);
+      };
+
+      window.seekRelative = function (deltaSeconds) {
+        const duration = getEffectiveDuration();
+        if (duration <= 0) return;
+        const target = Math.min(duration, Math.max(0, (audio.currentTime || 0) + deltaSeconds));
+        audio.currentTime = target;
+        syncProgressBars(target, duration);
+        showToast(deltaSeconds > 0 ? `+${deltaSeconds}s` : `${deltaSeconds}s`);
+      };
+
+      function getEffectiveDuration() {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) return audio.duration;
+        return state.currentTrack?.durationSec || 0;
+      }
+
+      function syncProgressBars(current, duration) {
+        const percent = duration > 0 ? Math.min(100, Math.max(0, (current / duration) * 100)) : 0;
+        document.getElementById('mini-progress-bar').style.width = `${percent}%`;
+        document.getElementById('mini-time-label').textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+
+        document.getElementById('full-scrub-fill').style.width = `${percent}%`;
+        document.getElementById('full-scrub-thumb').style.left = `${percent}%`;
+        document.getElementById('current-time').textContent = formatTime(current);
+        document.getElementById('total-duration').textContent = formatTime(duration);
+      }
+
+      function setupPrecisionScrubbing() {
+        const fullTrack = document.getElementById('full-scrub-track');
+        const tooltip = document.getElementById('scrub-tooltip');
+        const miniBar = document.getElementById('mini-scrub-bar');
+
+        const calcRatio = (clientX, element) => {
+          const rect = element.getBoundingClientRect();
+          return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+        };
+
+        const onScrubMove = (clientX) => {
+          const duration = getEffectiveDuration();
+          if (duration <= 0) return;
+          const ratio = calcRatio(clientX, fullTrack);
+          const targetTime = ratio * duration;
+          syncProgressBars(targetTime, duration);
+          tooltip.classList.remove('hidden');
+          tooltip.style.left = `${ratio * 100}%`;
+          tooltip.textContent = `${formatTime(targetTime)} / ${formatTime(duration)}`;
+        };
+
+        const onScrubEnd = (clientX) => {
+          if (!state.isSeeking) return;
+          const duration = getEffectiveDuration();
+          if (duration > 0) {
+            const ratio = calcRatio(clientX, fullTrack);
+            audio.currentTime = ratio * duration;
+          }
+          state.isSeeking = false;
+          tooltip.classList.add('hidden');
+        };
+
+        fullTrack.addEventListener('pointerdown', (e) => {
+          state.isSeeking = true;
+          fullTrack.setPointerCapture(e.pointerId);
+          onScrubMove(e.clientX);
+        });
+
+        fullTrack.addEventListener('pointermove', (e) => {
+          if (!state.isSeeking) return;
+          onScrubMove(e.clientX);
+        });
+
+        fullTrack.addEventListener('pointerup', (e) => onScrubEnd(e.clientX));
+        fullTrack.addEventListener('pointercancel', () => {
+          state.isSeeking = false;
+          tooltip.classList.add('hidden');
+        });
+
+        miniBar.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          const duration = getEffectiveDuration();
+          if (duration > 0) {
+            const ratio = calcRatio(e.clientX, miniBar);
+            audio.currentTime = ratio * duration;
+            syncProgressBars(audio.currentTime, duration);
+          }
+        });
+
+        document.getElementById('volume-slider').addEventListener('input', (e) => {
+          audio.volume = parseFloat(e.target.value);
+        });
+      }
+
+      function setupAudioListeners() {
+        audio.addEventListener('loadedmetadata', () => {
+          const duration = getEffectiveDuration();
+          if (duration > 0 && state.currentTrack) {
+            state.currentTrack.durationSec = Math.floor(duration);
+            syncProgressBars(audio.currentTime || 0, duration);
+          }
+        });
+
+        audio.addEventListener('timeupdate', () => {
+          if (state.isSeeking) return;
+          syncProgressBars(audio.currentTime || 0, getEffectiveDuration());
+        });
+
+        audio.addEventListener('ended', () => {
+          if (state.repeatMode !== 'one') playNext();
+        });
+
+        audio.addEventListener('pause', () => {
+          state.isPlaying = false;
+          updatePlayPauseIcons();
+          refreshAllListsHighlight();
+        });
+
+        audio.addEventListener('play', () => {
+          state.isPlaying = true;
+          updatePlayPauseIcons();
+          refreshAllListsHighlight();
+        });
+      }
+
+      window.toggleShuffle = function () {
+        state.isShuffle = !state.isShuffle;
+        const btn = document.getElementById('btn-shuffle');
+        const dot = document.getElementById('shuffle-dot');
+        btn.classList.toggle('text-vinil-500', state.isShuffle);
+        btn.classList.toggle('text-gray-400', !state.isShuffle);
+        dot.classList.toggle('hidden', !state.isShuffle);
+        showToast(state.isShuffle ? 'Aleatório ativado' : 'Aleatório desativado');
+      };
+
+      window.toggleRepeat = function () {
+        const modes = ['off', 'all', 'one'];
+        state.repeatMode = modes[(modes.indexOf(state.repeatMode) + 1) % modes.length];
+        const btn = document.getElementById('btn-repeat');
+        audio.loop = state.repeatMode === 'one';
+
+        if (state.repeatMode === 'off') {
+          btn.className = 'p-2.5 rounded-full text-gray-400 hover:text-white active:scale-90 transition relative';
+          btn.innerHTML = `<i data-lucide="repeat" class="w-5 h-5"></i>`;
+          showToast('Repetir desativado');
+        } else if (state.repeatMode === 'all') {
+          btn.className = 'p-2.5 rounded-full text-vinil-500 active:scale-90 transition relative';
+          btn.innerHTML = `<i data-lucide="repeat" class="w-5 h-5"></i><span class="w-1 h-1 rounded-full bg-vinil-500 absolute bottom-1 left-1/2 -translate-x-1/2"></span>`;
+          showToast('Repetir lista');
+        } else {
+          btn.className = 'p-2.5 rounded-full text-vinil-500 active:scale-90 transition relative';
+          btn.innerHTML = `<i data-lucide="repeat-1" class="w-5 h-5"></i><span class="w-1 h-1 rounded-full bg-vinil-500 absolute bottom-1 left-1/2 -translate-x-1/2"></span>`;
+          showToast('Repetir faixa atual');
+        }
+        lucide.createIcons();
+      };
+
+      window.playAllCurrentList = function () {
+        const list = getFilteredTracks();
+        if (list.length > 0) startPlaybackFromList(list, 0);
+        else showToast('Nenhuma música para reproduzir.');
+      };
+
+      window.playLocalList = function () {
+        if (state.localTracks.length > 0) startPlaybackFromList(state.localTracks, 0);
+      };
+
+      function updatePlayerUI(track) {
+        document.getElementById('mini-player').classList.remove('hidden');
+        document.getElementById('mini-title').textContent = track.title;
+        document.getElementById('mini-artist').textContent = track.artist || 'Áudio Local';
+
+        const topicNames = (track.topicIds || []).map(id => findTopicById(id)?.name).filter(Boolean);
+        document.getElementById('full-title').textContent = track.title;
+        document.getElementById('full-artist').textContent = track.artist || 'Áudio Local';
+        document.getElementById('full-album-top').textContent = track.album || 'Arquivo Local';
+        document.getElementById('full-topics-caption').textContent =
+          topicNames.length > 0 ? `Tópicos: ${topicNames.join(' • ')}` : 'Sem tópico associado';
+
+        syncProgressBars(0, track.durationSec || 0);
+        updatePlayerLikeButtons(track.id);
+      }
+
+      function updatePlayPauseIcons() {
+        const miniBtn = document.getElementById('mini-play-btn');
+        const fullBtn = document.getElementById('full-play-btn');
+        if (state.isPlaying) {
+          miniBtn.innerHTML = `<i data-lucide="pause" class="w-5 h-5 fill-white"></i>`;
+          fullBtn.innerHTML = `<i data-lucide="pause" class="w-7 h-7 fill-white"></i>`;
+        } else {
+          miniBtn.innerHTML = `<i data-lucide="play" class="w-5 h-5 fill-white ml-0.5"></i>`;
+          fullBtn.innerHTML = `<i data-lucide="play" class="w-7 h-7 fill-white ml-0.5"></i>`;
+        }
+        lucide.createIcons();
+      }
+
+      window.openFullPlayer = function () {
+        const fp = document.getElementById('full-player');
+        fp.classList.remove('closed');
+        fp.classList.add('open');
+      };
+
+      window.closeFullPlayer = function () {
+        const fp = document.getElementById('full-player');
+        fp.classList.remove('open');
+        fp.classList.add('closed');
+      };
+
+      window.toggleQueueDrawer = function () {
+        state.isQueueOpen = !state.isQueueOpen;
+        document.getElementById('full-artwork-container').classList.toggle('hidden', state.isQueueOpen);
+        document.getElementById('queue-drawer').classList.toggle('hidden', !state.isQueueOpen);
+        if (state.isQueueOpen) renderQueueDrawer();
+      };
+
+      function renderQueueDrawer() {
+        document.getElementById('queue-count').textContent = state.queue.length;
+        const container = document.getElementById('queue-list-container');
+        container.innerHTML = state.queue.map((t, idx) => {
+          const active = idx === state.currentIndex;
+          return `
+            <div onclick="startPlaybackFromList(state.queue, ${idx})" class="flex items-center justify-between gap-3 p-2.5 rounded-xl cursor-pointer ${active ? 'bg-vinil-500/20 border border-vinil-500/40' : 'hover:bg-white/5'}">
+              <div class="min-w-0">
+                <p class="text-xs font-bold truncate ${active ? 'text-vinil-400' : 'text-white'}">${escapeHtml(t.title)}</p>
+                <p class="text-[11px] text-gray-400 truncate">${escapeHtml(t.artist || 'Áudio Local')}</p>
+              </div>
+              <span class="text-[10px] text-gray-400 tabular-nums shrink-0">${t.durationSec > 0 ? formatTime(t.durationSec) : ''}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // ==========================================
+      // FAVORITOS, ARQUIVOS LOCAIS E CONTA
+      // ==========================================
+      function toggleFavoriteTrack(track) {
+        if (!track) return;
+        const idx = state.favorites.findIndex(item => item.id === track.id);
+        if (idx > -1) {
+          state.favorites.splice(idx, 1);
+          showToast('Removida das Músicas Curtidas');
+        } else {
+          state.favorites.unshift(track);
+          showToast('Salva nas Músicas Curtidas');
+        }
+        saveState();
+        refreshAllViews();
+        if (state.currentTrack && state.currentTrack.id === track.id) {
+          updatePlayerLikeButtons(track.id);
+        }
+      }
+
+      window.toggleFavoriteCurrent = function (e) {
+        if (e) e.stopPropagation();
+        if (state.currentTrack) toggleFavoriteTrack(state.currentTrack);
+      };
+
+      function updatePlayerLikeButtons(trackId) {
+        const isLiked = state.favorites.some(item => item.id === trackId);
+        document.getElementById('mini-like-btn').innerHTML = `<i data-lucide="heart" class="w-5 h-5 ${isLiked ? 'fill-vinil-500 text-vinil-500' : ''}"></i>`;
+        document.getElementById('full-like-btn').innerHTML = `<i data-lucide="heart" class="w-5 h-5 ${isLiked ? 'fill-vinil-500 text-vinil-500' : 'text-white'}"></i>`;
+        lucide.createIcons();
+      }
+
+      function setupLocalAudioInputs() {
+        const handleFiles = (e) => {
+          const files = Array.from(e.target.files || []);
+          if (files.length === 0) return;
+
+          const defaultTopicId = state.selectedTopicId !== 'all' && findTopicById(state.selectedTopicId)
+            ? state.selectedTopicId
+            : null;
+
+          const added = files.map((file, idx) => {
+            const url = URL.createObjectURL(file);
+            const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || file.name;
+            const track = {
+              id: `local_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+              source: 'local',
+              title: cleanTitle,
+              artist: 'Áudio Local',
+              album: 'Arquivo do Dispositivo',
+              streamUrl: url,
+              durationSec: 0,
+              topicIds: defaultTopicId ? [defaultTopicId] : []
+            };
+
+            const probe = new Audio();
+            probe.preload = 'metadata';
+            probe.src = url;
+            probe.addEventListener('loadedmetadata', () => {
+              if (Number.isFinite(probe.duration) && probe.duration > 0) {
+                track.durationSec = Math.round(probe.duration);
+                refreshAllListsHighlight();
+              }
+            });
+
+            return track;
+          });
+
+          state.localTracks = [...added, ...state.localTracks];
+          document.getElementById('local-card-count').textContent = `${state.localTracks.length} arquivo(s) importado(s)`;
+          document.getElementById('local-tracks-count').textContent = state.localTracks.length;
+          document.getElementById('local-tracks-section').classList.remove('hidden');
+
+          refreshAllViews();
+          showToast(`${added.length} música(s) importada(s)!`);
+
+          if (!state.currentTrack && state.localTracks.length > 0) {
+            state.queue = state.localTracks.slice();
+            state.currentIndex = 0;
+            state.currentTrack = state.queue[0];
+            audio.src = state.currentTrack.streamUrl;
+            updatePlayerUI(state.currentTrack);
+          }
+
+          e.target.value = '';
+        };
+
+        ['local-audio-input', 'local-audio-input-home', 'local-audio-input-hero', 'local-audio-input-search'].forEach(id => {
+          const input = document.getElementById(id);
+          if (input) input.addEventListener('change', handleFiles);
+        });
+      }
+
+      window.saveProfileEdits = function () {
+        const nameVal = document.getElementById('profile-edit-name').value.trim();
+        const bioVal = document.getElementById('profile-edit-bio').value.trim();
+        if (nameVal) state.profile.displayName = nameVal;
+        state.profile.bio = bioVal || 'Coleção pessoal na Vitrola.';
+        saveState();
+        refreshAllViews();
+        showToast('Perfil atualizado!');
+      };
+
+      function updateAccountUI() {
+        const displayName = state.profile.displayName || 'Ouvinte Vitrola';
+        const initial = displayName.charAt(0).toUpperCase();
+
+        document.getElementById('home-user-name').textContent = displayName;
+        document.getElementById('account-display-name').textContent = displayName;
+        document.getElementById('account-bio-text').textContent = state.profile.bio || '';
+        document.getElementById('account-avatar-large').textContent = initial;
+        document.getElementById('header-avatar-btn').innerHTML = `<span class="font-extrabold text-xs text-vinil-400">${initial}</span>`;
+
+        document.getElementById('profile-edit-name').value = displayName;
+        document.getElementById('profile-edit-bio').value = state.profile.bio || '';
+
+        document.getElementById('stat-playlists').textContent = state.userPlaylists.length;
+        document.getElementById('stat-topics').textContent = state.topics.length;
+        document.getElementById('stat-likes').textContent = state.favorites.length;
+        document.getElementById('liked-card-count').textContent = `${state.favorites.length} música(s)`;
+      }
+
+      function refreshAllViews() {
+        updateAccountUI();
+        renderTopicsUI();
+        renderUserPlaylists();
+        renderCommunityView();
+        renderRecentTracks();
+        refreshAllListsHighlight();
+      }
+
+      // ==========================================
+      // NAVEGAÇÃO E BUSCA
+      // ==========================================
+      window.switchTab = function (tabName) {
+        state.currentTab = tabName;
+        ['home', 'search', 'playlists', 'community', 'account'].forEach(t => {
+          document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+          const navBtn = document.getElementById(`nav-${t}`);
+          navBtn.classList.toggle('text-vinil-500', t === tabName);
+          navBtn.classList.toggle('text-gray-400', t !== tabName);
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      window.setSearchSubtab = function (subtab) {
+        state.searchSubtab = subtab;
+        const setBtnStyle = (id, active) => {
+          const el = document.getElementById(id);
+          el.className = active
+            ? 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-vinil-500 text-white transition shrink-0'
+            : 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-ardosia-800 text-gray-300 border border-white/10 transition shrink-0';
+        };
+        setBtnStyle('search-subtab-tracks', subtab === 'tracks');
+        setBtnStyle('search-subtab-topics', subtab === 'topics');
+        setBtnStyle('search-subtab-playlists', subtab === 'playlists');
+
+        document.getElementById('search-results-section').classList.toggle('hidden', subtab === 'playlists');
+        document.getElementById('search-playlists-section').classList.toggle('hidden', subtab !== 'playlists');
+      };
+
+      window.clearSearch = function () {
+        searchInput.value = '';
+        state.searchQuery = '';
+        document.getElementById('clear-search-btn').classList.add('hidden');
+        refreshAllListsHighlight();
+        renderUserPlaylists();
+      };
+
+      function setupSearchListeners() {
+        searchInput.addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          document.getElementById('clear-search-btn').classList.toggle('hidden', !state.searchQuery.trim());
+          refreshAllListsHighlight();
+          renderUserPlaylists();
+        });
+
+        document.getElementById('community-search-input').addEventListener('input', (e) => {
+          state.communityFilter = e.target.value;
+          renderCommunityView();
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        const hour = new Date().getHours();
+        document.getElementById('greeting-text').textContent =
+          hour >= 5 && hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+
+        loadState();
+        setupAudioListeners();
+        setupPrecisionScrubbing();
+        setupSearchListeners();
+        setupLocalAudioInputs();
+        refreshAllViews();
+        lucide.createIcons();
+      });
+    })();
+  </script>
+  <!-- Registro do Service Worker e Instalação PWA -->
+  <script>
+    let deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('pwa-install-btn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.installVitrolaPWA = async function () {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        const btn = document.getElementById('pwa-install-btn');
+        if (btn) btn.classList.add('hidden');
+      }
+      deferredInstallPrompt = null;
+    };
+
+    window.addEventListener('appinstalled', () => {
+      const btn = document.getElementById('pwa-install-btn');
+      if (btn) btn.classList.add('hidden');
+      if (typeof showToast === 'function') showToast('Vitrola instalada com sucesso!');
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Falha ao registrar Service Worker:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
